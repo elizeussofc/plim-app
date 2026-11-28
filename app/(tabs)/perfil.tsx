@@ -348,18 +348,18 @@ export default function PerfilScreen() {
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(43,29,78,0.55)' }} onPress={fecharVisual} accessibilityLabel="Fechar" />
         <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, maxHeight: '94%', width: '100%', maxWidth: 480, alignSelf: 'center' }}>
           <View style={{ width: 44, height: 5, backgroundColor: C.borderBright, borderRadius: 3, alignSelf: 'center', marginTop: 10 }} />
-          {modalAvatar && <AvatarPalco config={avatar} expressao="feliz" altura={230} parado={parado} />}
-          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, paddingTop: 8 }} showsVerticalScrollIndicator={false}>
-            <Text style={{ fontSize: 13, color: C.textSub, textAlign: 'center', marginBottom: 16 }}>Arraste o boneco para girar. Toque nele e ele acena.</Text>
-
-            <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} />
-
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 18 }}>
-              <AvatarPersonagem config={avatar} size={56} />
-              <Text style={{ flex: 1, fontSize: 13, color: C.textSub, lineHeight: 19 }}>É assim que seu retrato aparece no início e na barra de baixo.</Text>
-            </View>
-
-            <Botao rotulo="Pronto" onPress={fecharVisual} />
+          {modalAvatar && <AvatarPalco config={avatar} expressao="feliz" altura={220} parado={parado} />}
+          <Pressable
+            onPress={fecharVisual}
+            accessibilityRole="button"
+            accessibilityLabel="Fechar a montagem do boneco"
+            hitSlop={8}
+            style={{ position: 'absolute', top: 14, right: 14, width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface, borderWidth: 2, borderColor: C.border }}
+          >
+            <Text style={{ fontFamily: F.displayX, fontSize: 18, lineHeight: 22, color: C.textSub }}>×</Text>
+          </Pressable>
+          <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, paddingTop: 4 }} showsVerticalScrollIndicator={false}>
+            <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} aoConcluir={fecharVisual} parado={parado} />
           </ScrollView>
         </View>
       </Modal>

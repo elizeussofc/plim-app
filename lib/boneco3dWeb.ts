@@ -3,16 +3,22 @@
  * É o boneco padrão do app (BONECO_NOVO em lib/avatar.ts). Quem chama é lib/avatar3d.web.ts;
  * com EXPO_PUBLIC_BONECO=v1 o app volta para o boneco antigo.
  *
- * Há um arquivo por boneco em public/avatar/v2, gerados por tools/avatar/v2:
+ * Há um arquivo por boneco e por roupa em public/avatar/v2, gerados por tools/avatar/v2:
  *   plim_v2_m.glb / plim_v2_f.glb       corpo (uma malha, 24 ossos), cabelo e as peças do rosto
  *   corpo_mapa_m.png / corpo_mapa_f.png  R = sombra pintada, G = região * 36
  *                                         (1 pele, 2 moletom, 3 raio, 4 calça, 5 tênis, 6 sola)
+ *   plim_v2_m_camiseta.glb, corpo_mapa_m_camiseta.png, ...   as outras roupas (campo `roupa`)
+ *
+ * Nas outras roupas o corpo vem em duas malhas: a cabeça (material 'cabeca'), que é a do boneco
+ * original e usa o mapa dele, e o corpo novo (material 'corpo'), com o mapa da roupa. Assim o
+ * rosto e o encaixe dos cabelos não mudam ao trocar de roupa. O arquivo de uma roupa só é
+ * baixado quando alguém a veste.
  *
  * Quem escolhe o boneco é o campo `cabelo` do avatar: 'curto' = masculino, 'coque' = feminino.
  * A cor do corpo é montada aqui: cor escolhida de cada região vezes a sombra. O rosto troca de
  * expressão mostrando e escondendo peças pelo nome (eye__, lid__, brow__, mouth__).
  */
-import { chaveAvatar, escurecer, penteadoDe, type AvatarConfig, type Expressao, type Rosto } from '@/lib/avatar';
+import { chaveAvatar, escurecer, penteadoDe, type AvatarConfig, type Expressao, type Rosto, type Roupa } from '@/lib/avatar';
 
 type Three = typeof import('three');
 type Object3D = import('three').Object3D;
@@ -29,14 +35,18 @@ export interface Palco {
   destruir: () => void;
 }
 
-type Modelo = 'm' | 'f';
+/** Um boneco com uma roupa: 'm', 'f', 'm_camiseta', 'f_jaqueta'... É o nome do arquivo dele. */
+type Modelo = string;
 /** Sobe quando um arquivo muda, para o navegador não usar o antigo guardado. */
-const VERSAO = '5';
-const ARQUIVOS: Record<Modelo, { glb: string; mapa: string }> = {
-  m: { glb: '/avatar/v2/plim_v2_m.glb?v=' + VERSAO, mapa: '/avatar/v2/corpo_mapa_m.png?v=' + VERSAO },
-  f: { glb: '/avatar/v2/plim_v2_f.glb?v=' + VERSAO, mapa: '/avatar/v2/corpo_mapa_f.png?v=' + VERSAO },
+const VERSAO = '6';
+const ROUPAS: Roupa[] = ['moletom', 'camiseta', 'jaqueta'];
+const sexoDe = (cfg: AvatarConfig): 'm' | 'f' => (cfg.cabelo === 'coque' ? 'f' : 'm');
+const modeloDe = (cfg: AvatarConfig): Modelo => {
+  const roupa = ROUPAS.includes(cfg.roupa) ? cfg.roupa : 'moletom';
+  return sexoDe(cfg) + (roupa === 'moletom' ? '' : '_' + roupa);
 };
-const modeloDe = (cfg: AvatarConfig): Modelo => (cfg.cabelo === 'coque' ? 'f' : 'm');
+const urlGlb = (modelo: Modelo) => `/avatar/v2/plim_v2_${modelo}.glb?v=${VERSAO}`;
+const urlMapa = (modelo: Modelo) => `/avatar/v2/corpo_mapa_${modelo}.png?v=${VERSAO}`;
 
 const GRAUS = Math.PI / 180;
 /** O arquivo vem com os braços abertos (pose A). Em repouso eles descem este tanto. */
@@ -68,13 +78,16 @@ const FORMATOS: Record<Rosto, [number, number, number]> = {
   grande: [1.09, 1.09, 1.09],
 };
 
-interface Mapa { lado: number; sombra: Uint8Array; regiao: Uint8Array }
+interface Mapa { id: string; lado: number; sombra: Uint8Array; regiao: Uint8Array }
 interface Base {
   THREE: Three;
   modelo: Modelo;
   cena: Object3D;
   clonar: (o: Object3D) => Object3D;
+  /** Mapa de regiões do corpo. */
   mapa: Mapa;
+  /** Mapa da cabeça, quando ela vem numa malha separada (as roupas além do moletom); senão, null. */
+  mapaCabeca: Mapa | null;
   /** Altura do corpo, sem cabelo nem chapéu. */
   topo: number;
   /** Os cabelos que este boneco tem (nomes das peças hair__<nome>) e qual é o padrão. */
@@ -103,8 +116,20 @@ function topoDe(b: Base, cfg: AvatarConfig): number {
 }
 
 const bases: Partial<Record<Modelo, Promise<Base>>> = {};
+const mapas: Partial<Record<Modelo, Promise<Mapa>>> = {};
 
-async function lerMapa(url: string): Promise<Mapa> {
+/** Lê (uma vez só) o mapa de regiões de um arquivo. */
+function mapaDe(modelo: Modelo): Promise<Mapa> {
+  let p = mapas[modelo];
+  if (!p) {
+    p = lerMapa(modelo, urlMapa(modelo));
+    mapas[modelo] = p;
+    p.catch(() => { delete mapas[modelo]; });
+  }
+  return p;
+}
+
+async function lerMapa(id: string, url: string): Promise<Mapa> {
   const img = new Image();
   img.src = url;
   await img.decode();
@@ -120,20 +145,22 @@ async function lerMapa(url: string): Promise<Mapa> {
     sombra[i] = d[j];
     regiao[i] = Math.min(6, Math.round(d[j + 1] / 36));
   }
-  return { lado, sombra, regiao };
+  return { id, lado, sombra, regiao };
 }
 
 function carregarBase(modelo: Modelo): Promise<Base> {
   let p = bases[modelo];
   if (!p) {
     p = (async () => {
-      const [THREE, { GLTFLoader }, SkeletonUtils, mapa] = await Promise.all([
+      const sexo = modelo.slice(0, 1);
+      const [THREE, { GLTFLoader }, SkeletonUtils, mapa, mapaCabeca] = await Promise.all([
         import('three'),
         import('three/examples/jsm/loaders/GLTFLoader.js'),
         import('three/examples/jsm/utils/SkeletonUtils.js'),
-        lerMapa(ARQUIVOS[modelo].mapa),
+        mapaDe(modelo),
+        modelo === sexo ? Promise.resolve(null) : mapaDe(sexo),
       ]);
-      const gltf = await new GLTFLoader().loadAsync(ARQUIVOS[modelo].glb);
+      const gltf = await new GLTFLoader().loadAsync(urlGlb(modelo));
       gltf.scene.updateMatrixWorld(true);
       // Altura do corpo, de cada cabelo e de cada chapéu, para a câmera enquadrar certo.
       let topo = 0;
@@ -151,10 +178,10 @@ function carregarBase(modelo: Modelo): Promise<Base> {
         else if (p.length < 3) topo = Math.max(topo, alto);
       });
       const penteados = Object.keys(topoCabelo);
-      const padrao = modelo === 'f' ? 'coque' : 'curto';
+      const padrao = sexo === 'f' ? 'coque' : 'curto';
       const penteadoPadrao = penteados.includes(padrao) ? padrao : penteados[0] ?? padrao;
       const pivoCabeca = gltf.scene.getObjectByName('Head')?.getWorldPosition(new THREE.Vector3()).y ?? 1.25;
-      return { THREE, modelo, cena: gltf.scene, clonar: (o: Object3D) => SkeletonUtils.clone(o), mapa, topo, penteados, penteadoPadrao, topoCabelo, topoChapeu, pivoCabeca };
+      return { THREE, modelo, cena: gltf.scene, clonar: (o: Object3D) => SkeletonUtils.clone(o), mapa, mapaCabeca, topo, penteados, penteadoPadrao, topoCabelo, topoChapeu, pivoCabeca };
     })();
     bases[modelo] = p;
     p.catch(() => { delete bases[modelo]; }); // falhou (sem rede?): tenta de novo na próxima vez
@@ -167,10 +194,10 @@ function carregarBase(modelo: Modelo): Promise<Base> {
 const texturas = new Map<string, Textura>();
 const hexRgb = (h: string) => [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
 
-/** Monta (ou reaproveita) a textura do corpo com as cores escolhidas. A sola acompanha a cor do raio. */
-function texturaDoCorpo({ THREE, mapa, modelo }: Base, cfg: AvatarConfig): Textura {
+/** Monta (ou reaproveita) a textura de um mapa com as cores escolhidas. A sola acompanha a cor do raio. */
+function texturaDoCorpo(THREE: Three, mapa: Mapa, cfg: AvatarConfig): Textura {
   const cores = ['000000', cfg.pele, cfg.corMoletom, cfg.corRaio, cfg.corCalca, cfg.corTenis, cfg.corRaio];
-  const chave = modelo + '-' + cores.join('-');
+  const chave = mapa.id + '-' + cores.join('-');
   const pronta = texturas.get(chave);
   if (pronta) return pronta;
   const n = mapa.lado;
@@ -193,7 +220,7 @@ function texturaDoCorpo({ THREE, mapa, modelo }: Base, cfg: AvatarConfig): Textu
   t.flipY = false; // o mapa do .glb conta as linhas de cima para baixo
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  if (texturas.size >= 12) {
+  if (texturas.size >= 16) {
     const velha = texturas.keys().next().value as string;
     texturas.get(velha)?.dispose();
     texturas.delete(velha);
@@ -209,7 +236,9 @@ interface Peca { slot: string; item: string; cabelo: string | null; malha: Mesh 
 interface Boneco {
   base: Base;
   raiz: Object3D;
+  /** As malhas com esqueleto: o corpo e, nas roupas além do moletom, a cabeça à parte. */
   corpo: Mesh | null;
+  cabeca: Mesh | null;
   ossos: Record<string, Object3D>;
   repouso: Record<string, Quaternion>;
   pai: Record<string, Quaternion>; // orientação do osso pai, em repouso, no espaço do boneco
@@ -229,7 +258,7 @@ function criarBoneco(b: Base): Boneco {
   const { THREE } = b;
   const raiz = b.clonar(b.cena);
   raiz.updateMatrixWorld(true);
-  const bo: Boneco = { base: b, raiz, corpo: null, ossos: {}, repouso: {}, pai: {}, pecas: [], mats: {}, girar: () => {}, formato: () => {}, acertarCabeca: () => {} };
+  const bo: Boneco = { base: b, raiz, corpo: null, cabeca: null, ossos: {}, repouso: {}, pai: {}, pecas: [], mats: {}, girar: () => {}, formato: () => {}, acertarCabeca: () => {} };
   raiz.traverse((o) => {
     if ((o as any).isBone) bo.ossos[o.name] = o;
     const malha = o as Mesh;
@@ -243,8 +272,10 @@ function criarBoneco(b: Base): Boneco {
     }
     malha.material = bo.mats[nome];
     malha.frustumCulled = false; // a caixa da malha com esqueleto não acompanha a pose
-    if ((malha as any).isSkinnedMesh) bo.corpo = malha;
-    else {
+    if ((malha as any).isSkinnedMesh) {
+      if (nome === 'cabeca') bo.cabeca = malha;
+      else bo.corpo = malha;
+    } else {
       const p = malha.name.split('__');
       if (p.length >= 3) bo.pecas.push({ slot: p[0], item: p[1], cabelo: p.length >= 4 ? p[2] : null, malha });
     }
@@ -327,9 +358,11 @@ function aplicarRoupas(bo: Boneco, cfg: AvatarConfig) {
 }
 
 function aplicarVisual(bo: Boneco, cfg: AvatarConfig, expressao: Expressao, piscando = false) {
-  if (bo.corpo) {
-    const m = bo.corpo.material as Material;
-    const t = texturaDoCorpo(bo.base, cfg);
+  const { THREE, mapa, mapaCabeca } = bo.base;
+  for (const [malha, mp] of [[bo.corpo, mapa], [bo.cabeca, mapaCabeca]] as const) {
+    if (!malha || !mp) continue;
+    const m = malha.material as Material;
+    const t = texturaDoCorpo(THREE, mp, cfg);
     if (m.map !== t) { m.map = t; m.needsUpdate = true; }
     m.color.set(0xffffff);
     m.roughness = 0.72;
@@ -544,7 +577,7 @@ export async function criarPalco(caixa: HTMLElement, cfg: AvatarConfig, expressa
   }
   const acordar = () => { if (vivo && !quadro) quadro = requestAnimationFrame(laco); };
 
-  /** A pessoa trocou de masculino para feminino (ou o contrário): entra o outro boneco. */
+  /** A pessoa trocou de boneco (masculino ou feminino) ou de roupa: entra o outro arquivo. */
   async function trocarBoneco(modelo: Modelo) {
     const outra = await carregarBase(modelo);
     if (!vivo || modeloDe(atual) !== modelo || boneco.base.modelo === modelo) return;

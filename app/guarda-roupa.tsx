@@ -4,7 +4,7 @@ import AvatarPersonagem from '@/components/AvatarPersonagem';
 import Icone from '@/components/Icone';
 import { Botao, Cabecalho, Peca, Selo, Tela } from '@/components/plim';
 import { Text } from '@/components/Texto';
-import { OPCOES_PECA, OPCOES_RAIO, OPCOES_TENIS, normalizarAvatar, type AvatarConfig } from '@/lib/avatar';
+import { OPCOES_PECA, normalizarAvatar, type AvatarConfig } from '@/lib/avatar';
 import { LUGARES, faltam, pecasDe, situacaoDaPeca, vestir, type Lugar, type Peca as PecaDeRoupa } from '@/lib/roupas';
 import { somPecaNova, somToque, somVestir } from '@/lib/sons';
 import { C, F, R } from '@/lib/theme';
@@ -14,8 +14,14 @@ import { useUserStore } from '@/stores/userStore';
 import { useMemo, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
-type Aba = Lugar | 'cores';
-const ABAS: { id: Aba; nome: string }[] = [...LUGARES, { id: 'cores', nome: 'Cores' }];
+type Aba = Lugar;
+const ABAS: { id: Aba; nome: string }[] = LUGARES;
+/** A cor de cada lugar fica na aba dele. Pescoço e costas dividem a mesma cor. */
+const COR_DA_ABA: Record<Aba, { campo: 'corChapeu' | 'corExtra'; titulo: string }> = {
+  chapeu: { campo: 'corChapeu', titulo: 'Cor do chapéu' },
+  pescoco: { campo: 'corExtra', titulo: 'Cor do cachecol e da gravata' },
+  costas: { campo: 'corExtra', titulo: 'Cor da mochila e da capa' },
+};
 
 function Cores({ titulo, opcoes, atual, aoEscolher }: { titulo: string; opcoes: string[]; atual: string; aoEscolher: (hex: string) => void }) {
   return (
@@ -121,8 +127,10 @@ export default function GuardaRoupaScreen() {
 
       <Abas abas={ABAS} atual={aba} aoTrocar={trocarAba} />
 
-      {aba !== 'cores' ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+      {/* A cor fica junto das peças do lugar, logo abaixo das abas: escolheu o chapéu, a cor dele já está ali. */}
+      <Cores titulo={COR_DA_ABA[aba].titulo} opcoes={OPCOES_PECA} atual={cfg[COR_DA_ABA[aba].campo]} aoEscolher={(h) => { updateAvatarConfig({ [COR_DA_ABA[aba].campo]: h }); somToque(); }} />
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
           {pecasDe(aba).map((p) => {
             const situacao = situacaoDaPeca(p, cfg, compradas, profile.moedas, ehPro);
             const vestida = situacao === 'vestida';
@@ -154,16 +162,9 @@ export default function GuardaRoupaScreen() {
               </Pressable>
             );
           })}
-        </View>
-      ) : (
-        <>
-          <Cores titulo="Cor do chapéu" opcoes={OPCOES_PECA} atual={cfg.corChapeu} aoEscolher={(h) => { updateAvatarConfig({ corChapeu: h }); somToque(); }} />
-          <Cores titulo="Cor do cachecol, da mochila e da capa" opcoes={OPCOES_PECA} atual={cfg.corExtra} aoEscolher={(h) => { updateAvatarConfig({ corExtra: h }); somToque(); }} />
-          <Cores titulo="Tênis" opcoes={OPCOES_TENIS} atual={cfg.corTenis} aoEscolher={(h) => { updateAvatarConfig({ corTenis: h }); somToque(); }} />
-          <Cores titulo="Raio do moletom" opcoes={OPCOES_RAIO} atual={cfg.corRaio} aoEscolher={(h) => { updateAvatarConfig({ corRaio: h }); somToque(); }} />
-          <Text style={{ fontSize: 13, color: C.textSub, lineHeight: 19 }}>Cabelo, pele, moletom e calça continuam em Perfil › Mudar visual. As cores são grátis.</Text>
-        </>
-      )}
+      </View>
+
+      <Text style={{ fontSize: 13, color: C.textSub, lineHeight: 19 }}>As cores são grátis. Roupa, cabelo, pele e tênis ficam em Perfil › Mudar visual.</Text>
 
       <Peca tinta="ouro" padding={14} estilo={{ marginTop: 20 }}>
         <Text style={{ fontFamily: F.display, fontSize: 16, color: C.text }}>De onde vêm as moedas</Text>

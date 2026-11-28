@@ -2,7 +2,7 @@ import AvatarPalco from '@/components/AvatarPalco';
 import AvatarPersonagem from '@/components/AvatarPersonagem';
 import { Text } from '@/components/Texto';
 import {
-  CHAPEUS, COSTAS, EXPRESSOES, OPCOES_BONECO, OPCOES_CALCA, OPCOES_ROSTO, PENTEADOS, PESCOCOS, penteadoDe, OPCOES_COR_CABELO, OPCOES_MOLETOM, OPCOES_PELE, OPCOES_RAIO, OPCOES_TENIS,
+  CHAPEUS, COSTAS, EXPRESSOES, OPCOES_BONECO, OPCOES_CALCA, OPCOES_ROSTO, OPCOES_ROUPA, PENTEADOS, PESCOCOS, penteadoDe, OPCOES_COR_CABELO, OPCOES_MOLETOM, OPCOES_PELE, OPCOES_RAIO, OPCOES_TENIS,
   avatarConfigPadrao, type AvatarConfig, type Expressao,
 } from '@/lib/avatar';
 import { C, F } from '@/lib/theme';
@@ -76,6 +76,16 @@ export default function BonecoProva() {
           <Pressable key={o.id} onPress={() => mudar({ rosto: o.id })} accessibilityRole="button" accessibilityLabel={`Rosto ${o.label}`}
             style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: cfg.rosto === o.id ? C.primary : C.surface, borderWidth: 2, borderColor: cfg.rosto === o.id ? C.primary : C.border }}>
             <Text style={{ fontSize: 13, color: cfg.rosto === o.id ? '#FFFFFF' : C.text }}>{o.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <Text style={{ fontFamily: F.display, fontSize: 14, color: C.text, marginTop: 10, marginBottom: 6 }}>Roupa</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {OPCOES_ROUPA.map((o) => (
+          <Pressable key={o.id} onPress={() => mudar({ roupa: o.id })} accessibilityRole="button" accessibilityLabel={`Roupa ${o.label}`}
+            style={{ paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, backgroundColor: cfg.roupa === o.id ? C.primary : C.surface, borderWidth: 2, borderColor: cfg.roupa === o.id ? C.primary : C.border }}>
+            <Text style={{ fontSize: 13, color: cfg.roupa === o.id ? '#FFFFFF' : C.text }}>{o.label}</Text>
           </Pressable>
         ))}
       </View>

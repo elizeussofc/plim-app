@@ -71,6 +71,20 @@ export const PENTEADOS: Record<Cabelo, { id: string; label: string }[]> = {
   ],
 };
 
+/**
+ * Roupa do corpo (só o boneco novo). Cada uma é um corpo próprio, em public/avatar/v2
+ * (plim_v2_<m|f>_<roupa>.glb); o moletom é o corpo original. As cores são as mesmas campos de
+ * sempre: `corMoletom` pinta a peça de cima, `corCalca` a de baixo, `corTenis` o tênis (e as
+ * mangas da jaqueta) e `corRaio` o raio do peito.
+ */
+export type Roupa = 'moletom' | 'camiseta' | 'jaqueta';
+export const OPCOES_ROUPA: { id: Roupa; label: string; cima: string; baixo: string; tenis: string }[] = [
+  { id: 'moletom', label: 'Moletom', cima: 'Cor do moletom', baixo: 'Cor da calça', tenis: 'Cor do tênis' },
+  { id: 'camiseta', label: 'Camiseta', cima: 'Cor da camiseta', baixo: 'Cor da bermuda', tenis: 'Cor do tênis' },
+  { id: 'jaqueta', label: 'Jaqueta', cima: 'Cor da jaqueta', baixo: 'Cor da calça', tenis: 'Cor do tênis e das mangas' },
+];
+export const roupaDe = (id: Roupa) => OPCOES_ROUPA.find((o) => o.id === id) ?? OPCOES_ROUPA[0];
+
 /** O cabelo que vale para este avatar: o escolhido, se existir para o boneco dele; senão, o padrão do boneco. */
 export function penteadoDe(c: { cabelo: Cabelo; penteado?: string }): string {
   const opcoes = PENTEADOS[c.cabelo];
@@ -82,6 +96,7 @@ export interface AvatarConfig {
   /** Estilo de cabelo ('' = o padrão do boneco). Ver PENTEADOS. */
   penteado: string;
   rosto: Rosto;
+  roupa: Roupa;
   pele: string;        // hex sem #
   corCabelo: string;
   corMoletom: string;
@@ -102,6 +117,7 @@ export const avatarConfigPadrao: AvatarConfig = {
   cabelo: 'curto',
   penteado: '',
   rosto: 'padrao',
+  roupa: 'moletom',
   pele: 'C98A5E',
   corCabelo: '3B2219',
   corMoletom: '7C3AED',
@@ -155,6 +171,7 @@ export function normalizarAvatar(bruto: unknown): AvatarConfig {
       cabelo: b.cabelo,
       penteado: PENTEADOS[b.cabelo].some((o) => o.id === b.penteado) ? (b.penteado as string) : '',
       rosto: OPCOES_ROSTO.some((o) => o.id === b.rosto) ? (b.rosto as Rosto) : 'padrao',
+      roupa: OPCOES_ROUPA.some((o) => o.id === b.roupa) ? (b.roupa as Roupa) : 'moletom',
       pele: hex(b.pele, p.pele),
       corCabelo: hex(b.corCabelo, p.corCabelo),
       corMoletom: hex(b.corMoletom, p.corMoletom),
@@ -193,5 +210,5 @@ export function escurecer(corHex: string, fator = 0.84): string {
 
 /** Chave estável de um avatar, para cache de imagem. */
 export function chaveAvatar(c: AvatarConfig, expressao: Expressao): string {
-  return [c.cabelo, penteadoDe(c), c.rosto, c.pele, c.corCabelo, c.corMoletom, c.corCalca, c.oculos ? 1 : 0, c.fone ? 1 : 0, c.chapeu, c.pescoco, c.costas, c.corChapeu, c.corExtra, c.corTenis, c.corRaio, expressao].join('-');
+  return [c.cabelo, penteadoDe(c), c.rosto, c.roupa, c.pele, c.corCabelo, c.corMoletom, c.corCalca, c.oculos ? 1 : 0, c.fone ? 1 : 0, c.chapeu, c.pescoco, c.costas, c.corChapeu, c.corExtra, c.corTenis, c.corRaio, expressao].join('-');
 }

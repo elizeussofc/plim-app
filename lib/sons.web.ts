@@ -357,6 +357,19 @@ export function somPenteado() {
   vibrar(8);
 }
 
+/** Trocou a roupa do corpo: o zíper sobe e o tecido assenta com um pop grave. */
+export function somRoupa() {
+  tocar('ziper', { tom: 4, volume: 0.8 });
+  tocar('pop', { tom: -7, atraso: 0.22, volume: 0.6 });
+  vibrar(10);
+}
+
+/** Passou para outro passo da montagem do boneco: a página vira, mais aguda para a frente e mais grave para trás. */
+export function somPasso(paraFrente = true) {
+  tocar('pagina', { tom: paraFrente ? 5 : -4, volume: 0.55 });
+  vibrar(6);
+}
+
 // ───────────────────────── Resumo da semana ─────────────────────────
 
 /** O resumo da semana abriu: a carta desdobra e três plins subindo. */

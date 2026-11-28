@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { EXPRESSOES, OPCOES_ROSTO, PENTEADOS, avatarConfigPadrao, chaveAvatar, expressaoDoBonecoAntigo, normalizarAvatar, penteadoDe } from '../lib/avatar.ts';
+import { EXPRESSOES, OPCOES_ROSTO, OPCOES_ROUPA, PENTEADOS, avatarConfigPadrao, chaveAvatar, expressaoDoBonecoAntigo, normalizarAvatar, penteadoDe, roupaDe } from '../lib/avatar.ts';
 import { FALAS } from '../lib/falas.ts';
 
 const ANTIGAS = ['feliz', 'neutro', 'triste', 'animado'];
@@ -50,6 +50,25 @@ test('estilo de cabelo: vale o escolhido se for do boneco; senão, o padrão do 
   for (const lista of Object.values(PENTEADOS)) assert.equal(new Set(lista.map((o) => o.id)).size, lista.length);
   assert.notEqual(chaveAvatar({ ...avatarConfigPadrao, penteado: 'black' }, 'feliz'), chaveAvatar(avatarConfigPadrao, 'feliz'));
   assert.equal(chaveAvatar({ ...avatarConfigPadrao, penteado: 'curto' }, 'feliz'), chaveAvatar(avatarConfigPadrao, 'feliz'));
+});
+
+test('roupa do corpo: guarda a que é válida e volta ao moletom no que não conhece', () => {
+  assert.deepEqual(OPCOES_ROUPA.map((o) => o.id), ['moletom', 'camiseta', 'jaqueta']);
+  assert.equal(avatarConfigPadrao.roupa, 'moletom');
+  for (const o of OPCOES_ROUPA) assert.equal(normalizarAvatar({ ...avatarConfigPadrao, roupa: o.id }).roupa, o.id);
+  assert.equal(normalizarAvatar({ ...avatarConfigPadrao, roupa: 'terno' }).roupa, 'moletom');
+  // Avatar salvo antes de existir o campo: continua de moletom.
+  const { roupa: _fora, ...antigo } = avatarConfigPadrao;
+  assert.equal(normalizarAvatar(antigo).roupa, 'moletom');
+  // A roupa muda a imagem do boneco, então entra na chave do retrato.
+  assert.notEqual(chaveAvatar({ ...avatarConfigPadrao, roupa: 'camiseta' }, 'feliz'), chaveAvatar(avatarConfigPadrao, 'feliz'));
+});
+
+test('cada roupa diz o nome certo das cores dela', () => {
+  assert.equal(roupaDe('camiseta').baixo, 'Cor da bermuda');
+  assert.equal(roupaDe('jaqueta').tenis, 'Cor do tênis e das mangas');
+  assert.equal(roupaDe('moletom').cima, 'Cor do moletom');
+  assert.equal(roupaDe('nada').id, 'moletom');
 });
 
 test('toda fala usa uma expressão que existe', () => {

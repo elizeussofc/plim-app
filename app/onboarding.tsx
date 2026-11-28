@@ -557,9 +557,9 @@ function StepAvatar() {
       <Text style={{ textAlign: 'center', color: '#64577F', fontSize: 14, lineHeight: 20 }}>
         Ele acompanha você no app. Dá para mudar quando quiser, no Perfil.
       </Text>
-      <AvatarPalco config={avatar} expressao="feliz" altura={210} parado={parado} />
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 14, paddingBottom: 8 }}>
-        <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} />
+      <AvatarPalco config={avatar} expressao="feliz" altura={200} parado={parado} />
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingBottom: 8 }}>
+        <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} parado={parado} />
       </ScrollView>
     </View>
   );

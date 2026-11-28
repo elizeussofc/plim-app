@@ -1,13 +1,17 @@
 # -*- coding: utf-8 -*-
 """Boneco v2, etapa 3: separa a textura do corpo em regiões, para o app trocar as cores.
 
-    python 03_regioes.py <02_malha.blend> <pasta_textura> [01_medidas.json]
+    python 03_regioes.py <02_malha.blend> <pasta_textura> [01_medidas.json] [--roupa moletom|camiseta|jaqueta]
 
 Lê o que a etapa 2 gravou em <pasta_textura> (corpo_cor.png, corpo_pos.npy, corpo_dentro.png)
 e classifica cada ponto da textura pela cor e pelo lugar no corpo. Com o 01_medidas.json do
 boneco (gravado pela etapa 1), as alturas de cabeça, mãos, pés e quadril saem dos ossos dele:
 
     1 pele   2 moletom   3 raio   4 calça   5 tênis   6 sola
+
+Nas outras roupas as regiões são as mesmas, para o app usar as mesmas cores: 2 é a peça de cima
+(camiseta, corpo da jaqueta), 4 a de baixo (bermuda, calça) e, na jaqueta, as mangas brancas
+e os botões entram na região 5, a do tênis.
 
 Saídas em <pasta_textura>:
     corpo_mapa.png     R = sombra (a luz e as dobras pintadas), G = região * 36. É o que o app usa.
@@ -25,6 +29,11 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+ROUPA = 'moletom'
+if '--roupa' in args:
+    i = args.index('--roupa')
+    ROUPA = args[i + 1]
+    del args[i:i + 2]
 entrada, pasta = args[0], args[1]
 
 rgb = np.array(Image.open(os.path.join(pasta, 'corpo_cor.png')).convert('RGB')).astype(np.float32) / 255
@@ -41,7 +50,8 @@ r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
 d = np.maximum(mx - mn, 1e-6)
 H = np.where(mx == r, ((g - b) / d) % 6, np.where(mx == g, (b - r) / d + 2, (r - g) / d + 4)) * 60
 
-roxo = (H > 235) & (H < 305) & (S > 0.22)
+# Fora do moletom, o rosado do debrum da gola e das mangas conta como roupa (no moletom ele não existe).
+roxo = (H > 235) & (H < (305 if ROUPA == "moletom" else 345)) & (S > 0.22)
 laranja = ((H < 50) | (H > 345)) & (S > 0.28)
 claro = (S < 0.22) & (V > 0.55)
 escuro = (S < 0.35) & (V <= 0.55) & ~roxo
@@ -81,8 +91,16 @@ reg[laranja & peito & (S > 0.55)] = 3
 # então ali vale a cor: alaranjado é pele, o resto é moletom.
 faixa_capuz = cabeca & (Z < Z_CAPUZ)
 reg[cabeca & ~faixa_capuz] = 1
-reg[faixa_capuz & laranja] = 1
-reg[faixa_capuz & ~laranja] = 2
+if ROUPA == 'moletom':
+    reg[faixa_capuz & laranja] = 1
+    reg[faixa_capuz & ~laranja] = 2
+else:
+    # Sem capuz: nessa faixa quase tudo é pele. A pintura original põe um reflexo roxo da roupa
+    # debaixo do queixo, que não é tecido; tecido ali só a ponta da gola: roxo forte, até 1,5 cm
+    # acima do começo da faixa.
+    gola = faixa_capuz & (Z < Z_CABECA + 0.015) & (H > 240) & (H < 300) & (S > 0.5)
+    reg[faixa_capuz] = 1
+    reg[gola] = 2
 # Mãos: o punho da manga chega até perto do pulso, então também vale a cor.
 reg[maos & laranja] = 1
 reg[maos & roxo] = 2
@@ -102,6 +120,24 @@ reg[(Z > Z_QUADRIL - 0.01) & ~maos & ~cabeca & (reg == 4)] = 2
 reg[(Z < Z_QUADRIL - 0.21) & (Z >= 0.20) & (reg == 2)] = 4
 solto = (Z > 0.20) & ~cabeca & ~maos & (reg == 5)
 reg[solto] = np.where(Z > Z_QUADRIL - 0.09, 2, 4)[solto]
+if ROUPA == 'jaqueta':
+    # Mangas brancas: tudo o que está em volta do braço e não é roxo (punho) nem pele entra na
+    # região do tênis, inclusive as dobras, que na pintura original são cinza.
+    def ao_trecho(a, b):
+        a, b = np.array(a, np.float32), np.array(b, np.float32)
+        d = b - a
+        t = np.clip(((P - a) * d).sum(-1) / max(float((d * d).sum()), 1e-9), 0, 1)
+        return np.linalg.norm(P - (a + t[..., None] * d), axis=-1)
+    braco = np.zeros((G, G), bool)
+    for lado in ('Left', 'Right'):
+        omb, cot, pun = (_oss[lado + n]['cabeca'] for n in ('Arm', 'ForeArm', 'Hand'))
+        perto = np.minimum(ao_trecho(omb, cot), ao_trecho(cot, pun)) < 0.085
+        braco |= perto & (np.abs(X) > abs(omb[0]) - 0.012)
+    reg[braco & ~roxo & ~laranja] = 5
+    reg[braco & laranja & ~maos] = 5                       # reflexo alaranjado na manga, longe da mão
+    # Botões de pressão, no meio do peito.
+    botoes = claro & (np.abs(X) < 0.022) & (Y < 0.0) & (Z > Z_QUADRIL - 0.10) & ~cabeca
+    reg[botoes] = 5
 reg[~tem] = 0
 
 # Sobras sem classe e ruído: vale a classe mais comum da vizinhança.
@@ -114,10 +150,13 @@ for _ in range(5):
         break
     atual[falta] = moda[falta]
     im = Image.fromarray(atual, 'L')
-limpo = np.array(im.filter(ImageFilter.ModeFilter(3)))
+# Na camiseta e na jaqueta a gola encosta na pele sem dobra: a borda precisa de um alisamento maior.
+limpo = np.array(im.filter(ImageFilter.ModeFilter(3 if ROUPA == "moletom" else 7)))
 # O raio é pequeno: o filtro de moda não pode comer as pontas dele.
 antes = np.array(im)
 limpo[(antes == 3 * 36)] = 3 * 36
+if ROUPA == "jaqueta":
+    limpo[botoes & (antes == 5 * 36)] = 5 * 36              # os botões também são pequenos
 reg = (limpo // 36).astype(np.uint8)
 reg[tem & (reg == 0)] = 1
 for _ in range(10):  # além da margem conhecida, repete a região vizinha

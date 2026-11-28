@@ -45,3 +45,5 @@ export function somPecaNova() {}
 export function somResumo() {}
 export function somRosto() {}
 export function somPenteado() {}
+export function somRoupa() {}
+export function somPasso(_paraFrente = true) {}
