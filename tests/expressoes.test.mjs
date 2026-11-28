@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { EXPRESSOES, OPCOES_ROSTO, OPCOES_ROUPA, PENTEADOS, avatarConfigPadrao, chaveAvatar, expressaoDoBonecoAntigo, normalizarAvatar, penteadoDe, roupaDe } from '../lib/avatar.ts';
+import { EXPRESSOES, OPCOES_ROSTO, OPCOES_ROUPA, PENTEADOS, avatarConfigPadrao, chaveAvatar, expressaoDoBonecoAntigo, normalizarAvatar, penteadoDe, roupaDe, roupaLiberada } from '../lib/avatar.ts';
 import { FALAS } from '../lib/falas.ts';
 
 const ANTIGAS = ['feliz', 'neutro', 'triste', 'animado'];
@@ -69,6 +69,18 @@ test('cada roupa diz o nome certo das cores dela', () => {
   assert.equal(roupaDe('jaqueta').tenis, 'Cor do tênis e das mangas');
   assert.equal(roupaDe('moletom').cima, 'Cor do moletom');
   assert.equal(roupaDe('nada').id, 'moletom');
+});
+
+test('grátis tem o moletom e uma roupa a mais; as outras são do Pro', () => {
+  const gratis = OPCOES_ROUPA.filter((o) => !o.pro).map((o) => o.id);
+  assert.deepEqual(gratis, ['moletom', 'camiseta']);
+  assert.equal(avatarConfigPadrao.roupa, 'moletom');
+  assert.equal(roupaLiberada('camiseta', false), true);
+  assert.equal(roupaLiberada('jaqueta', false), false);
+  assert.equal(roupaLiberada('jaqueta', true), true);
+  // Quem já está de jaqueta continua com ela: o app não tira nada de ninguém.
+  assert.equal(roupaLiberada('jaqueta', false, 'jaqueta'), true);
+  assert.equal(roupaLiberada('jaqueta', false, 'camiseta'), false);
 });
 
 test('toda fala usa uma expressão que existe', () => {

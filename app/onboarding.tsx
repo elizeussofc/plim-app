@@ -24,7 +24,7 @@ import AvatarPalco from '@/components/AvatarPalco';
 import EditorAvatar from '@/components/EditorAvatar';
 import { Botao } from '@/components/plim';
 import { Text } from '@/components/ui';
-import { normalizarAvatar } from '@/lib/avatar';
+import { normalizarAvatar, type AvatarConfig } from '@/lib/avatar';
 import { somInicio } from '@/lib/sons';
 import { useUserStore } from '@/stores/userStore';
 import {
@@ -548,6 +548,8 @@ function StepAvatar() {
   const updateAvatarConfig = useUserStore((s) => s.updateAvatarConfig);
   const avatar = normalizarAvatar(perfil.avatar_config);
   const parado = perfil.preferencias?.reduzir_animacoes === true;
+  /** Roupa do Pro que a pessoa está provando (não é salva). */
+  const [prova, setProva] = useState<Partial<AvatarConfig> | null>(null);
 
   return (
     <View style={{ flex: 1 }}>
@@ -557,9 +559,9 @@ function StepAvatar() {
       <Text style={{ textAlign: 'center', color: '#64577F', fontSize: 14, lineHeight: 20 }}>
         Ele acompanha você no app. Dá para mudar quando quiser, no Perfil.
       </Text>
-      <AvatarPalco config={avatar} expressao="feliz" altura={200} parado={parado} />
+      <AvatarPalco config={prova ? { ...avatar, ...prova } : avatar} expressao="feliz" altura={200} parado={parado} />
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: 10, paddingBottom: 8 }}>
-        <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} parado={parado} />
+        <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} parado={parado} ehPro={perfil.plano === 'pro'} aoProvar={setProva} />
       </ScrollView>
     </View>
   );

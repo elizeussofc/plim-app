@@ -76,14 +76,25 @@ export const PENTEADOS: Record<Cabelo, { id: string; label: string }[]> = {
  * (plim_v2_<m|f>_<roupa>.glb); o moletom é o corpo original. As cores são as mesmas campos de
  * sempre: `corMoletom` pinta a peça de cima, `corCalca` a de baixo, `corTenis` o tênis (e as
  * mangas da jaqueta) e `corRaio` o raio do peito.
+ *
+ * Grátis e Pro (pedido do Elizeu em 28/11/2026): além do moletom, uma roupa fica no grátis
+ * (a camiseta); as outras são do Plim Pro (`pro: true`). Roupa nova entra como Pro.
  */
 export type Roupa = 'moletom' | 'camiseta' | 'jaqueta';
-export const OPCOES_ROUPA: { id: Roupa; label: string; cima: string; baixo: string; tenis: string }[] = [
-  { id: 'moletom', label: 'Moletom', cima: 'Cor do moletom', baixo: 'Cor da calça', tenis: 'Cor do tênis' },
-  { id: 'camiseta', label: 'Camiseta', cima: 'Cor da camiseta', baixo: 'Cor da bermuda', tenis: 'Cor do tênis' },
-  { id: 'jaqueta', label: 'Jaqueta', cima: 'Cor da jaqueta', baixo: 'Cor da calça', tenis: 'Cor do tênis e das mangas' },
+export const OPCOES_ROUPA: { id: Roupa; label: string; pro: boolean; cima: string; baixo: string; tenis: string }[] = [
+  { id: 'moletom', label: 'Moletom', pro: false, cima: 'Cor do moletom', baixo: 'Cor da calça', tenis: 'Cor do tênis' },
+  { id: 'camiseta', label: 'Camiseta', pro: false, cima: 'Cor da camiseta', baixo: 'Cor da bermuda', tenis: 'Cor do tênis' },
+  { id: 'jaqueta', label: 'Jaqueta', pro: true, cima: 'Cor da jaqueta', baixo: 'Cor da calça', tenis: 'Cor do tênis e das mangas' },
 ];
 export const roupaDe = (id: Roupa) => OPCOES_ROUPA.find((o) => o.id === id) ?? OPCOES_ROUPA[0];
+
+/**
+ * A pessoa pode vestir esta roupa? As do Pro, só quem assina. Quem já está com ela no corpo
+ * continua com ela (igual às peças do guarda-roupa): o Plim não tira nada de ninguém.
+ */
+export function roupaLiberada(id: Roupa, ehPro: boolean, vestida?: Roupa): boolean {
+  return ehPro || !roupaDe(id).pro || vestida === id;
+}
 
 /** O cabelo que vale para este avatar: o escolhido, se existir para o boneco dele; senão, o padrão do boneco. */
 export function penteadoDe(c: { cabelo: Cabelo; penteado?: string }): string {

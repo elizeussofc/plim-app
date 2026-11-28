@@ -1,13 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Image, PanResponder, Platform, Pressable, View } from 'react-native';
 import AvatarPersonagem from '@/components/AvatarPersonagem';
-import { Botao } from '@/components/plim';
+import { Botao, Selo } from '@/components/plim';
 import { Text } from '@/components/Texto';
 import {
   BONECO_NOVO, OPCOES_BONECO, OPCOES_CALCA, OPCOES_COR_CABELO, OPCOES_FUNDO, OPCOES_MOLETOM, OPCOES_PELE, OPCOES_RAIO, OPCOES_ROSTO,
-  OPCOES_ROUPA, OPCOES_TENIS, PENTEADOS, avatarConfigPadrao, penteadoDe, roupaDe, type AvatarConfig,
+  OPCOES_ROUPA, OPCOES_TENIS, PENTEADOS, avatarConfigPadrao, penteadoDe, roupaDe, roupaLiberada, type AvatarConfig, type Roupa,
 } from '@/lib/avatar';
-import { somPasso, somPenteado, somRosto, somRoupa, somToque, somVestir } from '@/lib/sons';
+import { somPasso, somPenteado, somProvaPro, somRosto, somRoupa, somToque, somVestir } from '@/lib/sons';
 import { C, F, R } from '@/lib/theme';
 
 /** Na web, com o boneco novo, os cartões mostram o retrato dele em vez da imagem fixa do antigo. */
@@ -84,14 +84,19 @@ export function Opcao({ ativo, rotulo, aoTocar }: { ativo: boolean; rotulo: stri
 }
 
 /** Cartão de uma opção, com uma figura em cima (retrato ou foto) e o nome embaixo. */
-function Cartao({ grupo, rotulo, ativo, aoTocar, children }: { grupo: string; rotulo: string; ativo: boolean; aoTocar: () => void; children?: ReactNode }) {
+function Cartao({ grupo, rotulo, ativo, aoTocar, children, emProva = false, selo }: {
+  grupo: string; rotulo: string; ativo: boolean; aoTocar: () => void; children?: ReactNode;
+  /** A pessoa está só provando esta opção (ainda não é dela). */
+  emProva?: boolean;
+  selo?: ReactNode;
+}) {
   return (
     <Pressable
       onPress={aoTocar}
       accessibilityRole="radio"
       aria-checked={ativo}
       accessibilityState={{ checked: ativo }}
-      accessibilityLabel={`${grupo}: ${rotulo.toLowerCase()}`}
+      accessibilityLabel={`${grupo}: ${rotulo.toLowerCase()}${selo ? ', do Plim Pro' : ''}${emProva ? ', provando' : ''}`}
       style={({ pressed }) => ({
         flex: 1,
         alignItems: 'center',
@@ -103,11 +108,12 @@ function Cartao({ grupo, rotulo, ativo, aoTocar, children }: { grupo: string; ro
         borderWidth: 2,
         borderBottomWidth: pressed ? 2 : 5,
         marginTop: pressed ? 3 : 0,
-        borderColor: ativo ? C.primary : C.border,
+        borderColor: ativo ? C.primary : emProva ? C.accent : C.border,
       })}
     >
       {children}
       <Text numberOfLines={2} style={{ fontFamily: F.display, fontSize: 14, lineHeight: 17, textAlign: 'center', color: ativo ? C.primaryLight : C.textSub, marginTop: children ? 6 : 0 }}>{rotulo}</Text>
+      {selo && <View style={{ marginTop: 4 }}>{selo}</View>}
     </Pressable>
   );
 }
@@ -143,25 +149,50 @@ const ANDA = 26; // quantos pontos o passo desliza ao entrar
  *
  * Usado no Perfil (folha "mudar visual", com `aoConcluir` para o botão "Pronto" do último passo)
  * e na criação do boneco, logo depois das perguntas de entrada.
+ *
+ * Roupa do Pro: quem não assina pode provar. A prova não muda o avatar salvo; a tela de fora
+ * recebe o que está sendo provado por `aoProvar` e mostra no boneco dela. Ao sair do passo da
+ * roupa, a prova acaba. `aoPedirPro` abre a tela do Plim Pro (na entrada do app ela não existe).
  */
-export default function EditorAvatar({ avatar, aoMudar, aoConcluir, parado = false }: {
+export default function EditorAvatar({ avatar, aoMudar, aoConcluir, parado = false, ehPro = false, aoProvar, aoPedirPro }: {
   avatar: AvatarConfig;
   aoMudar: (parcial: Partial<AvatarConfig>) => void;
   aoConcluir?: () => void;
   parado?: boolean;
+  ehPro?: boolean;
+  aoProvar?: (parcial: Partial<AvatarConfig> | null) => void;
+  aoPedirPro?: (motivo: string) => void;
 }) {
   const [indice, setIndice] = useState(0);
   const indiceAtual = useRef(0);
   const desliza = useRef(new Animated.Value(0)).current;
   const passo = PASSOS[indice];
   const ultimo = indice === PASSOS.length - 1;
-  const roupa = roupaDe(avatar.roupa);
+  /** Roupa do Pro que a pessoa está só provando. */
+  const [provando, setProvando] = useState<Roupa | null>(null);
+  const roupa = roupaDe(provando ?? avatar.roupa);
 
   const cor = (parcial: Partial<AvatarConfig>) => { aoMudar(parcial); somToque(); };
+
+  function provar(r: Roupa | null) {
+    setProvando(r);
+    aoProvar?.(r ? { roupa: r } : null);
+  }
+
+  function tocarRoupa(id: Roupa) {
+    if (roupaLiberada(id, ehPro, avatar.roupa)) {
+      if (provando) provar(null);
+      if (avatar.roupa !== id) { aoMudar({ roupa: id }); somRoupa(); }
+      return;
+    }
+    provar(provando === id ? null : id);
+    somProvaPro();
+  }
 
   function ir(novo: number) {
     const de = indiceAtual.current;
     if (novo < 0 || novo >= PASSOS.length || novo === de) return;
+    if (provando) provar(null);
     indiceAtual.current = novo;
     setIndice(novo);
     somPasso(novo > de);
@@ -275,10 +306,27 @@ export default function EditorAvatar({ avatar, aoMudar, aoConcluir, parado = fal
             {BONECO_NOVO && (
               <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8, marginBottom: 18 }}>
                 {OPCOES_ROUPA.map((op) => (
-                  <Cartao key={op.id} grupo="Roupa" rotulo={op.label} ativo={avatar.roupa === op.id} aoTocar={() => { if (avatar.roupa !== op.id) { aoMudar({ roupa: op.id }); somRoupa(); } }}>
+                  <Cartao
+                    key={op.id}
+                    grupo="Roupa"
+                    rotulo={op.label}
+                    ativo={!provando && avatar.roupa === op.id}
+                    emProva={provando === op.id}
+                    selo={!roupaLiberada(op.id, ehPro, avatar.roupa) ? <Selo texto="Pro" icone="coroa" tinta="ouro" /> : undefined}
+                    aoTocar={() => tocarRoupa(op.id)}
+                  >
                     <Image source={FOTO_ROUPA[avatar.cabelo][op.id]} style={{ width: 82, height: 118 }} resizeMode="contain" />
                   </Cartao>
                 ))}
+              </View>
+            )}
+            {provando && (
+              <View style={{ backgroundColor: C.goldSoft, borderRadius: R.lg, padding: 14, marginBottom: 18 }}>
+                <Text style={{ fontFamily: F.display, fontSize: 16, color: C.text }}>Provando: {roupaDe(provando).label}</Text>
+                <Text style={{ fontSize: 13, color: C.textSub, lineHeight: 19, marginTop: 2 }}>
+                  Esta roupa é de quem assina o Plim Pro. {aoPedirPro ? 'Pode provar à vontade: ao sair deste passo, o boneco volta para a roupa dele.' : 'Dá para assinar depois, no Perfil. Ao sair deste passo, o boneco volta para a roupa dele.'}
+                </Text>
+                {aoPedirPro && <Botao rotulo="Conhecer o Plim Pro" icone="coroa" cor="roxo" pequeno onPress={() => aoPedirPro(`${roupaDe(provando).label} do boneco`)} estilo={{ marginTop: 10 }} />}
               </View>
             )}
             <Cores titulo={BONECO_NOVO ? roupa.cima : 'Cor do moletom'} opcoes={OPCOES_MOLETOM} atual={avatar.corMoletom} aoEscolher={(h) => cor({ corMoletom: h })} />

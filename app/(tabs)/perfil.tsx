@@ -7,7 +7,7 @@ import Icone from '@/components/Icone';
 import { Almofada, Barra, Botao, Numero, Peca, PecaBotao, Secao, Selo, Tela } from '@/components/plim';
 import { calcularScoreRotina, expressaoDoScore } from '@/components/TermometroRotina';
 import { Text } from '@/components/Texto';
-import { chaveAvatar, normalizarAvatar } from '@/lib/avatar';
+import { chaveAvatar, normalizarAvatar, type AvatarConfig } from '@/lib/avatar';
 import { avisar } from '@/lib/avisar';
 import { dataLocal, hojeLocal } from '@/lib/dia';
 import { limparInstagram } from '@/lib/grupo';
@@ -66,6 +66,8 @@ export default function PerfilScreen() {
 
   const [plimProfile, setPlimProfile] = useState<PlimUserProfile | null>(null);
   const [modalAvatar, setModalAvatar] = useState(false);
+  /** Roupa do Pro que a pessoa está provando na montagem do boneco (não é salva). */
+  const [provaVisual, setProvaVisual] = useState<Partial<AvatarConfig> | null>(null);
   const [modalPerfil, setModalPerfil] = useState(false);
   const [hintAberto, setHintAberto] = useState<string | null>(null);
   useEffect(() => { loadOnboardingProfile().then(setPlimProfile); }, []);
@@ -102,6 +104,7 @@ export default function PerfilScreen() {
 
   function fecharVisual() {
     setModalAvatar(false);
+    setProvaVisual(null);
     if (visualAoAbrir.current !== chaveAvatar(avatar, 'feliz') + avatar.fundo) dizer('visual');
   }
 
@@ -348,7 +351,7 @@ export default function PerfilScreen() {
         <Pressable style={{ flex: 1, backgroundColor: 'rgba(43,29,78,0.55)' }} onPress={fecharVisual} accessibilityLabel="Fechar" />
         <View style={{ backgroundColor: C.bg, borderTopLeftRadius: 30, borderTopRightRadius: 30, maxHeight: '94%', width: '100%', maxWidth: 480, alignSelf: 'center' }}>
           <View style={{ width: 44, height: 5, backgroundColor: C.borderBright, borderRadius: 3, alignSelf: 'center', marginTop: 10 }} />
-          {modalAvatar && <AvatarPalco config={avatar} expressao="feliz" altura={220} parado={parado} />}
+          {modalAvatar && <AvatarPalco config={provaVisual ? { ...avatar, ...provaVisual } : avatar} expressao={provaVisual ? 'animado' : 'feliz'} altura={220} parado={parado} />}
           <Pressable
             onPress={fecharVisual}
             accessibilityRole="button"
@@ -359,7 +362,16 @@ export default function PerfilScreen() {
             <Text style={{ fontFamily: F.displayX, fontSize: 18, lineHeight: 22, color: C.textSub }}>×</Text>
           </Pressable>
           <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 28, paddingTop: 4 }} showsVerticalScrollIndicator={false}>
-            <EditorAvatar avatar={avatar} aoMudar={updateAvatarConfig} aoConcluir={fecharVisual} parado={parado} />
+            <EditorAvatar
+              avatar={avatar}
+              aoMudar={updateAvatarConfig}
+              aoConcluir={fecharVisual}
+              parado={parado}
+              ehPro={isPro}
+              aoProvar={setProvaVisual}
+              // A tela do Pro é outra folha: esta fecha primeiro, e a outra abre logo depois.
+              aoPedirPro={(motivo) => { fecharVisual(); setTimeout(() => abrirPaywall(motivo), 350); }}
+            />
           </ScrollView>
         </View>
       </Modal>

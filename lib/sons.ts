@@ -46,4 +46,5 @@ export function somResumo() {}
 export function somRosto() {}
 export function somPenteado() {}
 export function somRoupa() {}
+export function somProvaPro() {}
 export function somPasso(_paraFrente = true) {}

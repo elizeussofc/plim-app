@@ -364,6 +364,13 @@ export function somRoupa() {
   vibrar(10);
 }
 
+/** Provou uma roupa do Pro no boneco: o zíper e um sininho, de vitrine. */
+export function somProvaPro() {
+  tocar('ziper', { tom: 4, volume: 0.7 });
+  tocar('sininho', { tom: 7, atraso: 0.2, volume: 0.5 });
+  vibrar(8);
+}
+
 /** Passou para outro passo da montagem do boneco: a página vira, mais aguda para a frente e mais grave para trás. */
 export function somPasso(paraFrente = true) {
   tocar('pagina', { tom: paraFrente ? 5 : -4, volume: 0.55 });
