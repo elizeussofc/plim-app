@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { EXPRESSOES, OPCOES_ROSTO, avatarConfigPadrao, chaveAvatar, expressaoDoBonecoAntigo, normalizarAvatar } from '../lib/avatar.ts';
+import { EXPRESSOES, OPCOES_ROSTO, PENTEADOS, avatarConfigPadrao, chaveAvatar, expressaoDoBonecoAntigo, normalizarAvatar, penteadoDe } from '../lib/avatar.ts';
 import { FALAS } from '../lib/falas.ts';
 
 const ANTIGAS = ['feliz', 'neutro', 'triste', 'animado'];
@@ -33,6 +33,23 @@ test('formato do rosto: guarda o que é válido e volta ao padrão no que não c
   assert.equal(normalizarAvatar(antigo).rosto, 'padrao');
   // o retrato guardado em cache não pode ser o mesmo para rostos diferentes
   assert.notEqual(chaveAvatar({ ...avatarConfigPadrao, rosto: 'redondo' }, 'feliz'), chaveAvatar(avatarConfigPadrao, 'feliz'));
+});
+
+test('estilo de cabelo: vale o escolhido se for do boneco; senão, o padrão do boneco', () => {
+  assert.equal(avatarConfigPadrao.penteado, '');
+  assert.equal(PENTEADOS.curto[0].id, 'curto');
+  assert.equal(PENTEADOS.coque[0].id, 'coque');
+  assert.equal(penteadoDe({ cabelo: 'curto', penteado: '' }), 'curto');
+  assert.equal(penteadoDe({ cabelo: 'coque' }), 'coque');
+  assert.equal(penteadoDe({ cabelo: 'curto', penteado: 'topete' }), 'topete');
+  // cabelo da boneca num boneco masculino (a pessoa trocou de boneco): cai no padrão dele
+  assert.equal(penteadoDe({ cabelo: 'curto', penteado: 'longo' }), 'curto');
+  assert.equal(normalizarAvatar({ ...avatarConfigPadrao, cabelo: 'coque', penteado: 'rabo' }).penteado, 'rabo');
+  assert.equal(normalizarAvatar({ ...avatarConfigPadrao, cabelo: 'coque', penteado: 'moicano' }).penteado, '');
+  // nenhum id repetido dentro de um boneco, e cada cabelo muda o retrato guardado em cache
+  for (const lista of Object.values(PENTEADOS)) assert.equal(new Set(lista.map((o) => o.id)).size, lista.length);
+  assert.notEqual(chaveAvatar({ ...avatarConfigPadrao, penteado: 'black' }, 'feliz'), chaveAvatar(avatarConfigPadrao, 'feliz'));
+  assert.equal(chaveAvatar({ ...avatarConfigPadrao, penteado: 'curto' }, 'feliz'), chaveAvatar(avatarConfigPadrao, 'feliz'));
 });
 
 test('toda fala usa uma expressão que existe', () => {

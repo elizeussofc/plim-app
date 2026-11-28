@@ -94,17 +94,46 @@ def raio(origem, direcao):
     return loc, nor.dot(direcao) < 0  # True = bateu numa parede de frente (estou no oco)
 
 
-# Procura um ponto no oco: no meio em X, e varrendo Y e Z, o ponto de onde os quatro raios batem em parede de frente.
 melhor = None
 cx = (mn.x + mx.x) / 2
-for fz in (0.30, 0.36, 0.42, 0.48, 0.54):
-    for fy in (0.35, 0.42, 0.50, 0.58):
-        o = Vector((cx, mn.y + (mx.y - mn.y) * fy, mn.z + (mx.z - mn.z) * fz))
-        r = [raio(o, Vector(d)) for d in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1))]
-        if all(x is not None and x[1] for x in r):
+QUATRO = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, 0, 1))
+if '--oco-do-alto' not in args:
+    # Cabelo em forma de touca (curto, coque): no meio em X, varrendo Y e Z, o ponto mais largo de onde
+    # os quatro raios batem em parede de frente.
+    for fz in (0.30, 0.36, 0.42, 0.48, 0.54):
+        for fy in (0.35, 0.42, 0.50, 0.58):
+            o = Vector((cx, mn.y + (mx.y - mn.y) * fy, mn.z + (mx.z - mn.z) * fz))
+            r = [raio(o, Vector(d)) for d in QUATRO]
+            if all(x is not None and x[1] for x in r):
+                larg = (r[0][0].x - r[1][0].x) / 2
+                if melhor is None or larg > melhor['larg']:
+                    melhor = {'o': o, 'larg': larg, 'meio_x': (r[0][0].x + r[1][0].x) / 2, 'fundo': r[2][0].y, 'teto': r[3][0].z}
+else:
+    # Qualquer cabelo, inclusive comprido (que desce abaixo da cabeça): acha o teto do oco pelo ponto
+    # válido mais alto e desce até a profundidade igualar a meia largura. Num crânio, é a altura das têmporas.
+    alt = mx.z - mn.z
+    achou = None
+    for i in range(18):
+        for fy in (0.50, 0.42, 0.58, 0.35, 0.65):
+            o = Vector((cx, mn.y + (mx.y - mn.y) * fy, mn.z + alt * (0.92 - 0.04 * i)))
+            r = [raio(o, Vector(d)) for d in QUATRO]
+            if all(x is not None and x[1] for x in r):
+                achou = (o, r)
+                break
+        if achou:
+            break
+    if achou:
+        o0, r0 = achou
+        teto = r0[3][0].z
+        for k in range(1, 70):
+            o = Vector((cx, o0.y, teto - k * alt * 0.01))
+            r = [raio(o, Vector(d)) for d in QUATRO[:3]]
+            if not all(x is not None and x[1] for x in r):
+                continue
             larg = (r[0][0].x - r[1][0].x) / 2
-            if melhor is None or larg > melhor['larg']:
-                melhor = {'o': o, 'larg': larg, 'meio_x': (r[0][0].x + r[1][0].x) / 2, 'fundo': r[2][0].y, 'teto': r[3][0].z}
+            melhor = {'o': o, 'larg': larg, 'meio_x': (r[0][0].x + r[1][0].x) / 2, 'fundo': r[2][0].y, 'teto': teto}
+            if teto - o.z >= 1.05 * larg:
+                break
 bm.free()
 if melhor is None:
     raise SystemExit('Não achei o oco do cabelo: confira o render da peça.')

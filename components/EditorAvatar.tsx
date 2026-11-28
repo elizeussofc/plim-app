@@ -2,9 +2,10 @@ import { Image, Platform, Pressable, View } from 'react-native';
 import AvatarPersonagem from '@/components/AvatarPersonagem';
 import { Text } from '@/components/Texto';
 import {
-  BONECO_NOVO, OPCOES_BONECO, OPCOES_CALCA, OPCOES_COR_CABELO, OPCOES_FUNDO, OPCOES_MOLETOM, OPCOES_PELE, OPCOES_ROSTO, avatarConfigPadrao, type AvatarConfig,
+  BONECO_NOVO, OPCOES_BONECO, OPCOES_CALCA, OPCOES_COR_CABELO, OPCOES_FUNDO, OPCOES_MOLETOM, OPCOES_PELE, OPCOES_ROSTO, PENTEADOS,
+  avatarConfigPadrao, penteadoDe, type AvatarConfig,
 } from '@/lib/avatar';
-import { somToque, somVestir } from '@/lib/sons';
+import { somPenteado, somRosto, somToque, somVestir } from '@/lib/sons';
 import { C, F, R } from '@/lib/theme';
 
 /** Na web, com o boneco novo, os cartões mostram o retrato dele em vez da imagem fixa do antigo. */
@@ -126,6 +127,30 @@ export default function EditorAvatar({ avatar, aoMudar }: { avatar: AvatarConfig
 
       {BONECO_NOVO && (
         <View style={{ marginBottom: 18 }}>
+          <Text style={{ fontFamily: F.display, fontSize: 15, color: C.text, marginBottom: 8 }}>Cabelo</Text>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {PENTEADOS[avatar.cabelo].map((op) => {
+              const ativo = penteadoDe(avatar) === op.id;
+              return (
+                <Pressable
+                  key={op.id}
+                  onPress={() => { if (!ativo) { aoMudar({ penteado: op.id }); somPenteado(); } }}
+                  accessibilityRole="radio"
+                  aria-checked={ativo}
+                  accessibilityState={{ checked: ativo }}
+                  accessibilityLabel={`Cabelo: ${op.label.toLowerCase()}`}
+                  style={{ paddingHorizontal: 16, paddingVertical: 10, borderRadius: R.lg, backgroundColor: ativo ? C.glass : C.surface, borderWidth: 2, borderColor: ativo ? C.primary : C.border }}
+                >
+                  <Text style={{ fontFamily: F.display, fontSize: 15, color: ativo ? C.primaryLight : C.textSub }}>{op.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      )}
+
+      {BONECO_NOVO && (
+        <View style={{ marginBottom: 18 }}>
           <Text style={{ fontFamily: F.display, fontSize: 15, color: C.text, marginBottom: 8 }}>Formato do rosto</Text>
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             {OPCOES_ROSTO.map((op) => {
@@ -133,7 +158,7 @@ export default function EditorAvatar({ avatar, aoMudar }: { avatar: AvatarConfig
               return (
                 <Pressable
                   key={op.id}
-                  onPress={() => { if (!ativo) { aoMudar({ rosto: op.id }); somToque(); } }}
+                  onPress={() => { if (!ativo) { aoMudar({ rosto: op.id }); somRosto(); } }}
                   accessibilityRole="radio"
                   aria-checked={ativo}
                   accessibilityState={{ checked: ativo }}

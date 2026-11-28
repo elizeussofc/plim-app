@@ -52,8 +52,35 @@ export const OPCOES_ROSTO: { id: Rosto; label: string }[] = [
   { id: 'grande', label: 'Grande' },
 ];
 
+/**
+ * Estilos de cabelo de cada boneco (só o boneco novo). O primeiro de cada lista é o padrão.
+ * Os ids são os nomes das peças hair__<id> dentro do .glb de cada boneco.
+ */
+export const PENTEADOS: Record<Cabelo, { id: string; label: string }[]> = {
+  curto: [
+    { id: 'curto', label: 'Cacheado' },
+    { id: 'topete', label: 'Topete' },
+    { id: 'black', label: 'Black' },
+    { id: 'raspado', label: 'Raspado' },
+  ],
+  coque: [
+    { id: 'coque', label: 'Coque' },
+    { id: 'longo', label: 'Longo' },
+    { id: 'rabo', label: 'Rabo de cavalo' },
+    { id: 'cacheado', label: 'Cacheado' },
+  ],
+};
+
+/** O cabelo que vale para este avatar: o escolhido, se existir para o boneco dele; senão, o padrão do boneco. */
+export function penteadoDe(c: { cabelo: Cabelo; penteado?: string }): string {
+  const opcoes = PENTEADOS[c.cabelo];
+  return opcoes.some((o) => o.id === c.penteado) ? (c.penteado as string) : opcoes[0].id;
+}
+
 export interface AvatarConfig {
   cabelo: Cabelo;
+  /** Estilo de cabelo ('' = o padrão do boneco). Ver PENTEADOS. */
+  penteado: string;
   rosto: Rosto;
   pele: string;        // hex sem #
   corCabelo: string;
@@ -73,6 +100,7 @@ export interface AvatarConfig {
 
 export const avatarConfigPadrao: AvatarConfig = {
   cabelo: 'curto',
+  penteado: '',
   rosto: 'padrao',
   pele: 'C98A5E',
   corCabelo: '3B2219',
@@ -125,6 +153,7 @@ export function normalizarAvatar(bruto: unknown): AvatarConfig {
   if (b.cabelo === 'curto' || b.cabelo === 'coque') {
     return {
       cabelo: b.cabelo,
+      penteado: PENTEADOS[b.cabelo].some((o) => o.id === b.penteado) ? (b.penteado as string) : '',
       rosto: OPCOES_ROSTO.some((o) => o.id === b.rosto) ? (b.rosto as Rosto) : 'padrao',
       pele: hex(b.pele, p.pele),
       corCabelo: hex(b.corCabelo, p.corCabelo),
@@ -164,5 +193,5 @@ export function escurecer(corHex: string, fator = 0.84): string {
 
 /** Chave estável de um avatar, para cache de imagem. */
 export function chaveAvatar(c: AvatarConfig, expressao: Expressao): string {
-  return [c.cabelo, c.rosto, c.pele, c.corCabelo, c.corMoletom, c.corCalca, c.oculos ? 1 : 0, c.fone ? 1 : 0, c.chapeu, c.pescoco, c.costas, c.corChapeu, c.corExtra, c.corTenis, c.corRaio, expressao].join('-');
+  return [c.cabelo, penteadoDe(c), c.rosto, c.pele, c.corCabelo, c.corMoletom, c.corCalca, c.oculos ? 1 : 0, c.fone ? 1 : 0, c.chapeu, c.pescoco, c.costas, c.corChapeu, c.corExtra, c.corTenis, c.corRaio, expressao].join('-');
 }

@@ -341,6 +341,22 @@ export function somPecaNova() {
   vibrar([14, 40, 20]);
 }
 
+// ───────────────────────── Boneco: rosto e cabelo ─────────────────────────
+
+/** Mudou o formato do rosto: dois "pops" de massinha sendo moldada, um grave e um agudo. */
+export function somRosto() {
+  tocar('pop', { tom: -5, volume: 0.8 });
+  tocar('pop', { tom: 2, atraso: 0.09, volume: 0.7 });
+  vibrar(8);
+}
+
+/** Trocou o cabelo: uma escovada rápida e um plim no fim. */
+export function somPenteado() {
+  tocar('esfrega', { tom: 7, volume: 0.6 });
+  tocar('plim', { tom: 9, atraso: 0.18, volume: 0.45 });
+  vibrar(8);
+}
+
 // ───────────────────────── Resumo da semana ─────────────────────────
 
 /** O resumo da semana abriu: a carta desdobra e três plins subindo. */

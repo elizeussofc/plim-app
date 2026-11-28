@@ -12,7 +12,7 @@
  * A cor do corpo é montada aqui: cor escolhida de cada região vezes a sombra. O rosto troca de
  * expressão mostrando e escondendo peças pelo nome (eye__, lid__, brow__, mouth__).
  */
-import { chaveAvatar, escurecer, type AvatarConfig, type Expressao, type Rosto } from '@/lib/avatar';
+import { chaveAvatar, escurecer, penteadoDe, type AvatarConfig, type Expressao, type Rosto } from '@/lib/avatar';
 
 type Three = typeof import('three');
 type Object3D = import('three').Object3D;
@@ -31,7 +31,7 @@ export interface Palco {
 
 type Modelo = 'm' | 'f';
 /** Sobe quando um arquivo muda, para o navegador não usar o antigo guardado. */
-const VERSAO = '4';
+const VERSAO = '5';
 const ARQUIVOS: Record<Modelo, { glb: string; mapa: string }> = {
   m: { glb: '/avatar/v2/plim_v2_m.glb?v=' + VERSAO, mapa: '/avatar/v2/corpo_mapa_m.png?v=' + VERSAO },
   f: { glb: '/avatar/v2/plim_v2_f.glb?v=' + VERSAO, mapa: '/avatar/v2/corpo_mapa_f.png?v=' + VERSAO },
@@ -75,17 +75,30 @@ interface Base {
   cena: Object3D;
   clonar: (o: Object3D) => Object3D;
   mapa: Mapa;
-  /** Altura do ponto mais alto, contando o cabelo (sem chapéu). */
+  /** Altura do corpo, sem cabelo nem chapéu. */
   topo: number;
-  /** Altura do ponto mais alto de cada chapéu. */
+  /** Os cabelos que este boneco tem (nomes das peças hair__<nome>) e qual é o padrão. */
+  penteados: string[];
+  penteadoPadrao: string;
+  /** Altura do ponto mais alto de cada cabelo. */
+  topoCabelo: Record<string, number>;
+  /** Altura do ponto mais alto de cada chapéu. A chave é "chapéu|cabelo" (cabelo vazio = serve em todos). */
   topoChapeu: Record<string, number>;
   /** Altura do pescoço, de onde a cabeça estica nos formatos de rosto. */
   pivoCabeca: number;
 }
 
-/** Até onde o boneco vai com o chapéu e o formato de rosto escolhidos: é o que a câmera precisa enquadrar. */
+/** O cabelo que este boneco vai mostrar: o escolhido, se o arquivo tiver; senão, o padrão. */
+function penteadoAtivo(b: Base, cfg: AvatarConfig): string {
+  const p = penteadoDe(cfg);
+  return b.penteados.includes(p) ? p : b.penteadoPadrao;
+}
+
+/** Até onde o boneco vai com o cabelo, o chapéu e o formato de rosto escolhidos: é o que a câmera precisa enquadrar. */
 function topoDe(b: Base, cfg: AvatarConfig): number {
-  const alto = Math.max(b.topo, b.topoChapeu[cfg.chapeu] ?? 0);
+  const pent = penteadoAtivo(b, cfg);
+  const chapeu = b.topoChapeu[cfg.chapeu + '|' + pent] ?? b.topoChapeu[cfg.chapeu + '|'] ?? 0;
+  const alto = Math.max(b.topo, b.topoCabelo[pent] ?? 0, chapeu);
   return b.pivoCabeca + (alto - b.pivoCabeca) * (FORMATOS[cfg.rosto] ?? FORMATOS.padrao)[1];
 }
 
@@ -122,19 +135,26 @@ function carregarBase(modelo: Modelo): Promise<Base> {
       ]);
       const gltf = await new GLTFLoader().loadAsync(ARQUIVOS[modelo].glb);
       gltf.scene.updateMatrixWorld(true);
-      // Altura do boneco sem chapéu (corpo e cabelo) e de cada chapéu, para a câmera enquadrar certo.
+      // Altura do corpo, de cada cabelo e de cada chapéu, para a câmera enquadrar certo.
       let topo = 0;
+      const topoCabelo: Record<string, number> = {};
       const topoChapeu: Record<string, number> = {};
       const caixa = new THREE.Box3();
       gltf.scene.traverse((o) => {
         if (!(o as Mesh).isMesh) return;
         const p = o.name.split('__');
         const alto = caixa.setFromObject(o).max.y;
-        if (p[0] === 'hat') topoChapeu[p[1]] = Math.max(topoChapeu[p[1]] ?? 0, alto);
-        else if (p.length < 3 || p[0] === 'hair' || p[0] === 'hairtop') topo = Math.max(topo, alto);
+        if (p[0] === 'hat') {
+          const chave = p[1] + '|' + (p.length >= 4 ? p[2] : '');
+          topoChapeu[chave] = Math.max(topoChapeu[chave] ?? 0, alto);
+        } else if (p[0] === 'hair' || p[0] === 'hairtop') topoCabelo[p[1]] = Math.max(topoCabelo[p[1]] ?? 0, alto);
+        else if (p.length < 3) topo = Math.max(topo, alto);
       });
+      const penteados = Object.keys(topoCabelo);
+      const padrao = modelo === 'f' ? 'coque' : 'curto';
+      const penteadoPadrao = penteados.includes(padrao) ? padrao : penteados[0] ?? padrao;
       const pivoCabeca = gltf.scene.getObjectByName('Head')?.getWorldPosition(new THREE.Vector3()).y ?? 1.25;
-      return { THREE, modelo, cena: gltf.scene, clonar: (o: Object3D) => SkeletonUtils.clone(o), mapa, topo, topoChapeu, pivoCabeca };
+      return { THREE, modelo, cena: gltf.scene, clonar: (o: Object3D) => SkeletonUtils.clone(o), mapa, topo, penteados, penteadoPadrao, topoCabelo, topoChapeu, pivoCabeca };
     })();
     bases[modelo] = p;
     p.catch(() => { delete bases[modelo]; }); // falhou (sem rede?): tenta de novo na próxima vez
@@ -184,7 +204,8 @@ function texturaDoCorpo({ THREE, mapa, modelo }: Base, cfg: AvatarConfig): Textu
 
 // ───────────────────────── boneco ───────────────────────────────────────────
 
-interface Peca { slot: string; item: string; malha: Mesh }
+/** `cabelo`: para as peças feitas para um cabelo só (coroa, laço, fone...); null = serve em todos. */
+interface Peca { slot: string; item: string; cabelo: string | null; malha: Mesh }
 interface Boneco {
   base: Base;
   raiz: Object3D;
@@ -225,7 +246,7 @@ function criarBoneco(b: Base): Boneco {
     if ((malha as any).isSkinnedMesh) bo.corpo = malha;
     else {
       const p = malha.name.split('__');
-      if (p.length >= 3) bo.pecas.push({ slot: p[0], item: p[1], malha });
+      if (p.length >= 3) bo.pecas.push({ slot: p[0], item: p[1], cabelo: p.length >= 4 ? p[2] : null, malha });
     }
   });
   for (const n of ANIMADOS) {
@@ -287,15 +308,21 @@ function aplicarRosto(bo: Boneco, expressao: Expressao, piscando: boolean) {
   }
 }
 
-/** Guarda-roupa: mostra só a peça escolhida de cada lugar. Boné e gorro escondem o alto do cabelo. */
+/**
+ * Cabelo e guarda-roupa: mostra o cabelo escolhido e só a peça escolhida de cada lugar.
+ * Boné e gorro escondem o alto do cabelo. Coroa, laço, tiara, chapéu de festa e fone têm uma
+ * cópia encaixada em cada cabelo: aparece a do cabelo que está no boneco.
+ */
 function aplicarRoupas(bo: Boneco, cfg: AvatarConfig) {
+  const pent = penteadoAtivo(bo.base, cfg);
   for (const p of bo.pecas) {
-    if (p.slot === 'hat') p.malha.visible = p.item === cfg.chapeu;
+    const serve = p.cabelo === null || p.cabelo === pent;
+    if (p.slot === 'hat') p.malha.visible = serve && p.item === cfg.chapeu;
     else if (p.slot === 'neck') p.malha.visible = p.item === cfg.pescoco;
     else if (p.slot === 'back') p.malha.visible = p.item === cfg.costas;
-    else if (p.slot === 'acc') p.malha.visible = p.item === 'oculos' ? cfg.oculos : p.item === 'fone' ? cfg.fone : false;
-    else if (p.slot === 'hairtop') p.malha.visible = !COBRE_O_ALTO.includes(cfg.chapeu);
-    else if (p.slot === 'hair') p.malha.visible = true; // por enquanto cada boneco tem um cabelo só
+    else if (p.slot === 'acc') p.malha.visible = serve && (p.item === 'oculos' ? cfg.oculos : p.item === 'fone' ? cfg.fone : false);
+    else if (p.slot === 'hairtop') p.malha.visible = p.item === pent && !COBRE_O_ALTO.includes(cfg.chapeu);
+    else if (p.slot === 'hair') p.malha.visible = p.item === pent;
   }
 }
 

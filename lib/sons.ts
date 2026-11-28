@@ -43,3 +43,5 @@ export function somCompra() {}
 export function somVestir() {}
 export function somPecaNova() {}
 export function somResumo() {}
+export function somRosto() {}
+export function somPenteado() {}
