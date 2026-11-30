@@ -1,4 +1,4 @@
-import CenaAnimada from '@/components/CenaAnimada';
+import CenaAnimada, { larguraDaCena, type Cena } from '@/components/CenaAnimada';
 import Icone, { type NomeIcone } from '@/components/Icone';
 import { Botao, Cabecalho, Peca, Selo } from '@/components/plim';
 import { Text } from '@/components/Texto';
@@ -18,13 +18,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
 const CENAS: Partial<Record<AreaId, number>> = {
-  estudo: require('../assets/cenas/ler.webp'),
   casa: require('../assets/cenas/limpar.webp'),
   filhos: require('../assets/cenas/filhos.webp'),
   pet: require('../assets/cenas/pet.webp'),
-  trabalho: require('../assets/cenas/foco.webp'),
-  mente: require('../assets/cenas/calma.webp'),
 };
+/** Áreas cuja cena se mexe (lendo, no notebook, respirando). */
+const CENAS_VIVAS: Partial<Record<AreaId, Cena>> = { estudo: 'ler', trabalho: 'foco', mente: 'calma' };
 
 const LADO = 236;
 const TRACO = 18;
@@ -147,6 +146,7 @@ export default function MissaoScreen() {
   const total = ativa.minutos * 60;
   const gasto = Math.min(1, (total - falta) / total);
   const cena = CENAS[ativa.area];
+  const cenaViva = CENAS_VIVAS[ativa.area];
   const a = AREAS.find((x) => x.id === ativa.area)!;
   const noFinal = falta <= 10 && !acabou;
 
@@ -161,7 +161,9 @@ export default function MissaoScreen() {
               <Circle cx={LADO / 2} cy={LADO / 2} r={RAIO} stroke={C.track} strokeWidth={TRACO} fill={C.surface} />
               <Circle cx={LADO / 2} cy={LADO / 2} r={RAIO} stroke={noFinal || acabou ? C.pink : C.accent} strokeWidth={TRACO} strokeLinecap="round" fill="none" strokeDasharray={`${VOLTA} ${VOLTA}`} strokeDashoffset={VOLTA * gasto} />
             </Svg>
-            {cena && !acabou
+            {cenaViva && !acabou
+              ? <CenaAnimada cena={cenaViva} largura={larguraDaCena(cenaViva, 134)} altura={134} estilo={{ marginBottom: -6 }} />
+              : cena && !acabou
               ? <Image source={cena} style={{ width: 118, height: 128, marginBottom: -6 }} resizeMode="contain" accessible={false} />
               : <Icone nome={acabou ? 'ampulheta' : 'cronometro'} tamanho={74} />}
             <Text style={{ fontFamily: F.displayX, fontSize: 38, color: C.text, lineHeight: 42 }}>{relogio(falta)}</Text>

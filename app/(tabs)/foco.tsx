@@ -1,10 +1,11 @@
+import CenaAnimada, { larguraDaCena } from '@/components/CenaAnimada';
 import Icone from '@/components/Icone';
 import { Almofada, Peca, PecaBotao, Secao, Selo, Tela } from '@/components/plim';
 import { Text } from '@/components/Texto';
 import { FERRAMENTAS, useAbrirFerramenta, type Ferramenta } from '@/lib/ferramentas';
 import { C, F } from '@/lib/theme';
 import { useUserStore } from '@/stores/userStore';
-import { Image, View } from 'react-native';
+import { View } from 'react-native';
 
 const PRINCIPAIS: Ferramenta[] = [FERRAMENTAS.trilhas, FERRAMENTAS.despejo, FERRAMENTAS.foco, FERRAMENTAS.calma, FERRAMENTAS.ia];
 /** O que o Pro tem de maior: cada um deixa experimentar antes de pedir a assinatura. */
@@ -46,7 +47,7 @@ export default function PlimScreen() {
             <Text accessibilityRole="header" style={{ fontFamily: F.displayX, fontSize: 26, color: C.text, lineHeight: 30 }}>Do que você precisa agora?</Text>
             <Text style={{ fontSize: 14, color: C.textSub, marginTop: 6, lineHeight: 20 }}>Não precisa fazer tudo. Escolha uma coisa.</Text>
           </View>
-          <Image source={require('../../assets/cenas/foco.webp')} style={{ width: 132, height: 150, marginRight: 6 }} resizeMode="contain" accessible={false} />
+          <CenaAnimada cena="foco" largura={larguraDaCena('foco', 150)} altura={150} estilo={{ marginRight: 8, marginVertical: 8 }} />
         </View>
       </Peca>
 

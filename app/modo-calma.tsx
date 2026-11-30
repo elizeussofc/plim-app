@@ -1,3 +1,4 @@
+import CenaAnimada, { larguraDaCena } from '@/components/CenaAnimada';
 import { Botao, Cabecalho } from '@/components/plim';
 import { dizer } from '@/stores/falaStore';
 import { silenciarSons } from '@/lib/sons';
@@ -6,7 +7,7 @@ import { C, F } from '@/lib/theme';
 import { useDesafiosStore } from '@/stores/desafiosStore';
 import { useUserStore } from '@/stores/userStore';
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const FASES = [
@@ -85,7 +86,8 @@ export default function ModoCalmaScreen() {
           <View style={{ width: 300, height: 300, alignItems: 'center', justifyContent: 'center', marginBottom: 24 }}>
             <Animated.View style={{ position: 'absolute', width: 224, height: 224, borderRadius: 112, backgroundColor: '#BDEBD6', transform: [{ scale: escala }] }} />
             <Animated.View style={{ position: 'absolute', width: 176, height: 176, borderRadius: 88, backgroundColor: C.surface, transform: [{ scale: escala }] }} />
-            <Image source={require('../assets/cenas/calma.webp')} style={{ width: 150, height: 180 }} resizeMode="contain" accessible={false} />
+            {/* Antes de começar ela respira sozinha; durante a respiração guiada fica parada, para não competir com o ritmo do círculo. */}
+            <CenaAnimada cena="calma" largura={larguraDaCena('calma', 196)} altura={196} parada={ativo} />
           </View>
 
           <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.displayX, fontSize: 28, color: C.text, textAlign: 'center' }}>

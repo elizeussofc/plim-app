@@ -1,3 +1,4 @@
+import CenaAnimada, { larguraDaCena } from '@/components/CenaAnimada';
 import Icone, { type NomeIcone } from '@/components/Icone';
 import { Almofada, Botao, Cabecalho, Peca, PecaBotao, Secao, Selo } from '@/components/plim';
 import { Text } from '@/components/Texto';
@@ -15,7 +16,7 @@ import { useTrilhaStore, type TrilhaAtiva } from '@/stores/trilhaStore';
 import { useUserStore } from '@/stores/userStore';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 const area = (id: AreaId): Area => AREAS.find((a) => a.id === id)!;
@@ -206,7 +207,7 @@ export default function TrilhasScreen() {
                 <Text accessibilityRole="header" style={{ fontFamily: F.displayX, fontSize: 23, color: C.text, lineHeight: 27 }}>Escolha o que faz parte da sua vida</Text>
                 <Text style={{ fontSize: 14, color: C.textSub, marginTop: 6, lineHeight: 20 }}>Cada trilha traz missões curtas com relógio. Cumpriu no tempo, sobe de nível. Não deu, desce um, e a próxima vem menor.</Text>
               </View>
-              <Image source={require('../assets/cenas/ler.webp')} style={{ width: 124, height: 140, marginRight: 4 }} resizeMode="contain" accessible={false} />
+              <CenaAnimada cena="ler" largura={larguraDaCena('ler', 140)} altura={140} estilo={{ marginRight: 6, marginBottom: 4 }} />
             </View>
           </Peca>
         )}
